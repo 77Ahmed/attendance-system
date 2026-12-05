@@ -11,6 +11,7 @@ Examples
   python -m smart_attendance mark-video --session 1 --video lecture.mp4 --out lecture_marked.mp4
   python -m smart_attendance report --session 1 --csv report.csv
   python -m smart_attendance report --course CS101
+  python -m smart_attendance demo        # sample faces, in its own folder demo_attendance_data
 """
 from __future__ import annotations
 
@@ -92,6 +93,10 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--session", type=int)
     g.add_argument("--course")
     r.add_argument("--csv", help="also write the report to this CSV file")
+
+    d = sub.add_parser("demo", help="demo with sample faces (own folder, your data is not touched)")
+    d.add_argument("--demo-dir", default="demo_attendance_data",
+                   help="demo folder, deleted and rebuilt on every run")
     return p
 
 
@@ -115,6 +120,15 @@ def _run(args: argparse.Namespace) -> int:
         from .model_zoo import ensure_all
         for name, path in ensure_all(cfg.models_dir).items():
             print(f"{name}: {path}")
+        return 0
+
+    if args.cmd == "demo":
+        from pathlib import Path
+        from .demo import run_demo
+        if Path(args.demo_dir).resolve() == cfg.data_dir.resolve():
+            raise ValueError("--demo-dir must not be your data folder")
+        run_demo(args.demo_dir, timezone=args.timezone, models_dir=cfg.models_dir)
+        print(f"See it in the web app: python app.py --data-dir {args.demo_dir}")
         return 0
 
     system = AttendanceSystem(cfg)

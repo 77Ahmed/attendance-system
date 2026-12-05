@@ -48,7 +48,7 @@ def build_app(system: AttendanceSystem) -> gr.Blocks:
         if not images:
             raise gr.Error("Add at least one face photo (3-5 recommended).")
         rep = system.enroll(student_id, name, images)
-        msg = ("✅ " if rep.ok else "❌ ") + rep.summary().replace("\n", "  \n")
+        msg = rep.summary().replace("\n", "  \n")
         if rep.ok:   # clear the form so the next student never inherits these photos
             return msg, students_df(), "", "", None, None
         return msg, students_df(), student_id, name, files, webcam
@@ -57,7 +57,7 @@ def build_app(system: AttendanceSystem) -> gr.Blocks:
         if not (student_id or "").strip():
             raise gr.Error("Enter the Student ID to delete.")
         ok = system.delete_student(student_id.strip())
-        msg = (f"🗑️ Deleted {student_id} (face photos and attendance records)" if ok
+        msg = (f"Deleted {student_id} (face photos and attendance records)" if ok
                else f"No student {student_id}")
         return msg, students_df()
 
@@ -67,7 +67,7 @@ def build_app(system: AttendanceSystem) -> gr.Blocks:
             raise gr.Error("Type the course name first.")
         sid = system.start_session(course, late_after_minutes=int(late_after or 0))
         choice = next(c for c in session_choices() if c.startswith(f"{sid} |"))
-        return sessions_dropdown(choice), f"▶️ Started session {sid} ({course})"
+        return sessions_dropdown(choice), f"Started session {sid} ({course})"
 
     def do_mark(choice, image):
         sid = session_id_of(choice)
@@ -76,14 +76,12 @@ def build_app(system: AttendanceSystem) -> gr.Blocks:
         res = system.mark_from_image(sid, load_image(image, rgb=True))
         return bgr_to_rgb(res.annotated), res.summary(), reports.session_table(system, sid)
 
-    icons = {"marked": "✅", "already_marked": "ℹ️", "unknown": "❌", "no_face": "⚠️", "too_small": "⚠️"}
-
     def do_check_in(choice, image):
         sid = session_id_of(choice)
         if image is None:
             raise gr.Error("Take a photo with the webcam or upload one.")
         res = system.check_in(sid, load_image(image, rgb=True))
-        return (bgr_to_rgb(res.annotated), f"## {icons[res.outcome]} {res.message}",
+        return (bgr_to_rgb(res.annotated), f"### {res.message}",
                 reports.session_table(system, sid))
 
     def do_video(choice, video, step, min_hits):
@@ -98,8 +96,8 @@ def build_app(system: AttendanceSystem) -> gr.Blocks:
     def do_report(choice):
         sid = session_id_of(choice)
         s = reports.session_summary(system, sid)
-        text = (f"**Session {sid}** — enrolled {s['enrolled']} · present {s['present']} · "
-                f"late {s['late']} · absent {s['absent']} · attendance {s['attendance_pct']}%")
+        text = (f"Session {sid}: enrolled {s['enrolled']}, present {s['present']}, "
+                f"late {s['late']}, absent {s['absent']}, attendance {s['attendance_pct']}%")
         return text, reports.session_table(system, sid), str(reports.export_session_csv(system, sid))
 
     def do_course(course):
@@ -114,17 +112,16 @@ def build_app(system: AttendanceSystem) -> gr.Blocks:
 
     # --------------------------------------------------------------------- layout
     with gr.Blocks(title="Smart Attendance System") as ui:
-        gr.Markdown("# 🎓 Smart Attendance System\n"
-                    "Face-recognition attendance · OpenCV YuNet detector + SFace recogniser")
+        gr.Markdown("# Smart Attendance System")
 
-        with gr.Tab("1 · Enroll students"):
+        with gr.Tab("Enroll students"):
             with gr.Row():
                 with gr.Column():
                     e_id = gr.Textbox(label="Student ID", placeholder="S001")
                     e_name = gr.Textbox(label="Full name", placeholder="Ali Khan")
-                    e_files = gr.File(label="Face photos (3–5 recommended)", file_count="multiple",
+                    e_files = gr.File(label="Face photos (3 to 5 is best)", file_count="multiple",
                                       file_types=["image"], type="filepath")
-                    e_cam = gr.Image(label="…or take a photo", sources=["webcam"], type="numpy")
+                    e_cam = gr.Image(label="Or take a photo", sources=["webcam"], type="numpy")
                     with gr.Row():
                         e_btn = gr.Button("Enroll", variant="primary")
                         d_btn = gr.Button("Delete student", variant="stop")
@@ -136,7 +133,7 @@ def build_app(system: AttendanceSystem) -> gr.Blocks:
                         [e_msg, e_table, e_id, e_name, e_files, e_cam])
             d_btn.click(do_delete, [e_id], [e_msg, e_table])
 
-        with gr.Tab("2 · Take attendance"):
+        with gr.Tab("Take attendance"):
             with gr.Row():
                 s_course = gr.Textbox(label="Course", placeholder="e.g. CS101")
                 s_late = gr.Number(label="Late after (minutes)", value=system.cfg.late_after_minutes,
@@ -145,8 +142,8 @@ def build_app(system: AttendanceSystem) -> gr.Blocks:
             s_choice = gr.Dropdown(label="Session", choices=session_choices(), interactive=True)
             s_msg = gr.Markdown()
             s_btn.click(do_start, [s_course, s_late], [s_choice, s_msg])
-            with gr.Tab("🙋 Single check-in"):
-                gr.Markdown("One student at a time (kiosk / door camera). Only the **closest face** "
+            with gr.Tab("Single check-in"):
+                gr.Markdown("One student at a time (kiosk / door camera). Only the closest face "
                             "counts; people in the background are ignored.")
                 with gr.Row():
                     k_img = gr.Image(label="Student", sources=["webcam", "upload"], type="numpy")
@@ -155,7 +152,7 @@ def build_app(system: AttendanceSystem) -> gr.Blocks:
                 k_msg = gr.Markdown()
                 k_table = gr.Dataframe(label="Session roster", interactive=False)
                 k_btn.click(do_check_in, [s_choice, k_img], [k_out, k_msg, k_table])
-            with gr.Tab("👥 Group photo"):
+            with gr.Tab("Group photo"):
                 gr.Markdown("Everyone in the photo is recognised and marked at once.")
                 with gr.Row():
                     m_img = gr.Image(label="Class photo", sources=["upload", "webcam"], type="numpy")
@@ -164,7 +161,7 @@ def build_app(system: AttendanceSystem) -> gr.Blocks:
                 m_msg = gr.Markdown()
                 m_table = gr.Dataframe(label="Session roster", interactive=False)
                 m_btn.click(do_mark, [s_choice, m_img], [m_out, m_msg, m_table])
-            with gr.Tab("🎬 Video"):
+            with gr.Tab("Video"):
                 v_in = gr.Video(label="Class video")
                 with gr.Row():
                     v_step = gr.Slider(1, 30, value=system.cfg.video_frame_step, step=1,
@@ -177,7 +174,7 @@ def build_app(system: AttendanceSystem) -> gr.Blocks:
                 v_file = gr.File(label="Annotated video")
                 v_btn.click(do_video, [s_choice, v_in, v_step, v_hits], [v_msg, v_table, v_file])
 
-        with gr.Tab("3 · Reports"):
+        with gr.Tab("Reports"):
             with gr.Row():
                 r_choice = gr.Dropdown(label="Session", choices=session_choices(), interactive=True)
                 r_btn = gr.Button("Session report", variant="primary")

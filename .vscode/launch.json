@@ -37,6 +37,24 @@
             "console": "integratedTerminal"
         },
         {
+            "name": "Demo with sample faces (own folder)",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "smart_attendance",
+            "args": ["demo"],
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Web app on the demo data",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/app.py",
+            "args": ["--data-dir", "demo_attendance_data"],
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal"
+        },
+        {
             "name": "Run all tests",
             "type": "debugpy",
             "request": "launch",

@@ -1,4 +1,4 @@
-"""Face gallery and identity matching (numpy only — no OpenCV needed)."""
+"""Face gallery and identity matching (numpy only, no OpenCV needed)."""
 from __future__ import annotations
 
 from dataclasses import dataclass
