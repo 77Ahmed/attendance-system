@@ -13,6 +13,6 @@ from .attendance import (AttendanceSystem, CheckInResult, EnrollReport, MarkResu
                          Recognition, VideoResult, parse_person_folder)
 from .config import Config
 
-__version__ = "1.3.0"
+__version__ = "1.4.0"
 __all__ = ["AttendanceSystem", "CheckInResult", "Config", "EnrollReport", "MarkResult",
            "Recognition", "VideoResult", "parse_person_folder", "__version__"]

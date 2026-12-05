@@ -62,7 +62,10 @@ def build_app(system: AttendanceSystem) -> gr.Blocks:
         return msg, students_df()
 
     def do_start(course, late_after):
-        sid = system.start_session(course or "General", late_after_minutes=int(late_after or 0))
+        course = (course or "").strip()
+        if not course:
+            raise gr.Error("Type the course name first.")
+        sid = system.start_session(course, late_after_minutes=int(late_after or 0))
         choice = next(c for c in session_choices() if c.startswith(f"{sid} |"))
         return sessions_dropdown(choice), f"▶️ Started session {sid} ({course})"
 
@@ -110,7 +113,7 @@ def build_app(system: AttendanceSystem) -> gr.Blocks:
                 if r["image_path"] and Path(r["image_path"]).exists()]
 
     # --------------------------------------------------------------------- layout
-    with gr.Blocks(title="Smart Attendance System") as demo:
+    with gr.Blocks(title="Smart Attendance System") as ui:
         gr.Markdown("# 🎓 Smart Attendance System\n"
                     "Face-recognition attendance · OpenCV YuNet detector + SFace recogniser")
 
@@ -135,7 +138,7 @@ def build_app(system: AttendanceSystem) -> gr.Blocks:
 
         with gr.Tab("2 · Take attendance"):
             with gr.Row():
-                s_course = gr.Textbox(label="Course", value="CS101")
+                s_course = gr.Textbox(label="Course", placeholder="e.g. CS101")
                 s_late = gr.Number(label="Late after (minutes)", value=system.cfg.late_after_minutes,
                                    precision=0)
                 s_btn = gr.Button("Start new session", variant="primary")
@@ -194,11 +197,11 @@ def build_app(system: AttendanceSystem) -> gr.Blocks:
             c_btn.click(do_course, [c_choice], [c_table, c_csv])
 
         # keep dropdowns / tables fresh on page load and after a session starts
-        demo.load(lambda: (students_df(), sessions_dropdown(), sessions_dropdown(), courses_dropdown()),
+        ui.load(lambda: (students_df(), sessions_dropdown(), sessions_dropdown(), courses_dropdown()),
                   None, [e_table, s_choice, r_choice, c_choice])
         s_choice.change(lambda c: (gr.Dropdown(choices=session_choices(), value=c), courses_dropdown()),
                         [s_choice], [r_choice, c_choice])
-    return demo
+    return ui
 
 
 def main() -> None:

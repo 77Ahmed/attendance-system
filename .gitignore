@@ -7,6 +7,7 @@ venv/
 
 # Runtime data (database, face snapshots, reports) and downloaded models
 attendance_data/
+demo_attendance_data/
 models/
 *.db
 *.onnx

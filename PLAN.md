@@ -81,9 +81,10 @@ Smart_Attendance_Colab.ipynb  one-file Colab runner (writes code, tests, demo, a
 3. Write tests (core + pipeline).
 4. Build `Smart_Attendance_Colab.ipynb` from sources with `tools/build_notebook.py`.
 5. Locally: syntax-check everything and run `tests/test_core.py` (numpy only, no installs).
-6. On Colab: Run all → tests → demo (group photo + video) → own-webcam enrollment → Gradio app.
+6. On Colab: Run all → unit tests → your (empty) database → enroll with webcam / web app → Gradio app;
+   tick `RUN_DEMO` for the real-face tests and the LFW demo (separate folder).
 
-## Status — v1.2.0 (final)
+## Status — v1.4.0
 All execution steps are done.
 * v1.0 — package, CLI, Gradio app, tests, Colab notebook (group photo + video).
 * v1.1 — single-person check-in mode (`check_in`) in API, CLI, app, notebook and tests.
@@ -96,6 +97,11 @@ All execution steps are done.
 * v1.3 — two ways to run: (1) notebook on Colab, also runnable in local Jupyter / VS Code;
   (2) local install with web app, VS Code run configurations and a new **live camera window**
   (`python -m smart_attendance live`, single or group mode, confirmed over several frames).
+
+* v1.4 — real use and demo kept apart: the real database (`attendance_data/`) holds only the
+  students the user enrolls and is never reset; the LFW demo is opt-in (`RUN_DEMO`) and writes only
+  to `demo_attendance_data/`. Notebook reordered (real use first, demo last), optional Google Drive
+  storage on Colab, no pre-filled course or student names in the app, CLI or VS Code configs.
 
 ## Future extensions (not in v1)
 Liveness / anti-spoofing (blink or depth model), per-course rosters, GPU (CUDA) backend,

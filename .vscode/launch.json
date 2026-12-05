@@ -14,7 +14,7 @@
             "type": "debugpy",
             "request": "launch",
             "module": "smart_attendance",
-            "args": ["live", "--course", "CS101", "--mode", "single"],
+            "args": ["live", "--course", "${input:course}", "--mode", "single"],
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal"
         },
@@ -23,7 +23,7 @@
             "type": "debugpy",
             "request": "launch",
             "module": "smart_attendance",
-            "args": ["live", "--course", "CS101", "--mode", "group"],
+            "args": ["live", "--course", "${input:course}", "--mode", "group"],
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal"
         },
@@ -44,6 +44,13 @@
             "args": ["tests", "-v", "-s"],
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal"
+        }
+    ],
+    "inputs": [
+        {
+            "id": "course",
+            "type": "promptString",
+            "description": "Course name for today's attendance session (e.g. CS101)"
         }
     ]
 }

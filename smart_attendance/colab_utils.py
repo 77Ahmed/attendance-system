@@ -2,6 +2,7 @@
 and inline image display. Work in Google Colab and in local Jupyter / VS Code."""
 from __future__ import annotations
 
+import os
 from base64 import b64decode
 from typing import Optional
 
@@ -52,6 +53,7 @@ def take_photo(filename: str = "photo.jpg", quality: float = 0.9, camera: int = 
     from IPython.display import Javascript, display
     display(Javascript(_TAKE_PHOTO_JS))
     data = eval_js(f"takePhoto({quality})")
+    os.makedirs(os.path.dirname(os.path.abspath(filename)), exist_ok=True)
     with open(filename, "wb") as fh:
         fh.write(b64decode(data.split(",", 1)[1]))
     return filename

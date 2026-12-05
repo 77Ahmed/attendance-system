@@ -16,11 +16,12 @@ Automatic class attendance from a **photo, video or webcam** using face recognit
 1. Download [`Smart_Attendance_Colab.ipynb`](Smart_Attendance_Colab.ipynb) from this repo
    (it contains the whole project — no other files needed).
 2. Open <https://colab.research.google.com> → **File ▸ Upload notebook** → pick it.
-3. **Runtime ▸ Run all** (a CPU runtime is fine). In step 6 set `TIMEZONE`, e.g. `Asia/Karachi`
-   (Colab's clock is UTC).
+3. **Runtime ▸ Run all** (a CPU runtime is fine). In step 5 set `TIMEZONE`, e.g. `Asia/Karachi`
+   (Colab's clock is UTC), and tick `USE_GOOGLE_DRIVE` to keep your data after Colab stops.
 
-The notebook downloads the models, runs all tests, runs the demo (group photo, single check-in,
-video, reports), lets you enroll yourself with the webcam, and launches the web app with a public link.
+The notebook downloads the models, runs the unit tests, opens **your own empty database** and
+launches the web app with a public link. Enroll your students there (or with the webcam in step 6).
+The demo with sample faces is **off** by default: tick `RUN_DEMO` in step 10 to see it.
 
 ## Option 2 · Local — VS Code (or any editor / terminal)
 Needs **Python 3.10+** and, for live mode, a webcam.
@@ -40,20 +41,32 @@ Then use it any way you like:
 | What | Command |
 |---|---|
 | 🌐 **Web app** (enroll, single / group / video, reports) | `python app.py` → open <http://127.0.0.1:7860> |
-| 🙋 **Live camera — single check-in** (kiosk / door) | `python -m smart_attendance live --course CS101 --mode single` |
-| 👥 **Live camera — whole class** | `python -m smart_attendance live --course CS101 --mode group` |
+| 🙋 **Live camera — single check-in** (kiosk / door) | `python -m smart_attendance live --course <course> --mode single` |
+| 👥 **Live camera — whole class** | `python -m smart_attendance live --course <course> --mode group` |
 | 📓 **Notebook locally** | open `Smart_Attendance_Colab.ipynb` in VS Code → select the `.venv` kernel → **Run All** |
 | ✅ **Tests** | `python -m pytest tests -v` |
 | ⌨️ **CLI** | see [CLI](#cli) below |
 
 **VS Code:** *File ▸ Open Folder* → the project · `Ctrl+Shift+P` → **Python: Select Interpreter** → `.venv` ·
 then **Run and Debug (F5)** and pick *Web app*, *Live camera – single check-in*, *Live camera – group*,
-*Download face models* or *Run all tests* (ready-made in `.vscode/launch.json`).
+*Download face models* or *Run all tests* (ready-made in `.vscode/launch.json`; the live camera
+ones ask for the course name).
 
 In the live window the closest student is confirmed over 3 frames, then a green banner shows
 *"MARKED PRESENT: …"* (orange when late). Press **Q** or **Esc** to stop.
 
 > Developers: after editing any `.py` file, rebuild the notebook with `python tools/build_notebook.py`.
+
+## Your data vs. the demo
+| | Real use (web app, CLI, live camera, notebook steps 5–9) | Demo (notebook steps 10–15) |
+|---|---|---|
+| Folder | `attendance_data/` (or your Google Drive) | `demo_attendance_data/` |
+| Students | **only the ones you enroll**, nothing pre-loaded | 12 sample people from the public LFW dataset |
+| Deleted automatically? | never | wiped and rebuilt on every demo run |
+| Runs | always | only when you tick `RUN_DEMO` |
+
+The two folders never mix: the web app always opens your real data. Both folders are in
+`.gitignore`, so student photos are never uploaded to GitHub.
 
 ## Two attendance modes
 | Mode | Use it for | API | What counts |
@@ -81,7 +94,7 @@ Single mode answers with one clear outcome: `marked` · `already_marked` · `unk
 smart_attendance/   the package (config, model_zoo, imaging, face_engine, matcher, database,
                     attendance, live, visualize, reports, demo_data, colab_utils, cli)
 app.py              Gradio web app
-tests/              test_core.py (logic, numpy only) · test_pipeline.py (real faces, LFW)
+tests/              test_core.py (logic, numpy only) · test_pipeline.py (real faces, LFW, temp folders)
 tools/build_notebook.py   builds the notebook from the source files
 .vscode/launch.json       VS Code run configurations
 Smart_Attendance_Colab.ipynb   one notebook for Colab and local Jupyter / VS Code

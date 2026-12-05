@@ -105,6 +105,8 @@ def main(argv: Optional[List[str]] = None) -> int:
 
 
 def _run(args: argparse.Namespace) -> int:
+    if getattr(args, "course", None) is not None and not args.course.strip():
+        raise ValueError("--course is empty: type the course name, e.g. --course CS101")
     cfg = Config(data_dir=args.data_dir, timezone=args.timezone)
     if args.threshold is not None:
         cfg.match_threshold = args.threshold

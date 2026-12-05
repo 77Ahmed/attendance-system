@@ -380,6 +380,15 @@ def test_invalid_timezone_is_rejected(tmp_path):
         raise AssertionError("invalid timezone was accepted")
 
 
+def test_real_use_starts_empty_and_needs_a_course_name(tmp_path):
+    from smart_attendance import cli
+    system = AttendanceSystem(Config(data_dir=tmp_path / "real"), engine=FakeEngine())
+    assert system.students() == [] and system.db.list_sessions() == []   # nothing pre-loaded
+    blank = tmp_path / "blank"
+    assert cli.main(["--data-dir", str(blank), "start-session", "--course", "  "]) == 2
+    assert not blank.exists()                                            # nothing was created
+
+
 def test_status_boundary():
     session = {"start_time": "2026-12-05T09:00:00", "late_after_minutes": 10}
     t = datetime(2026, 12, 5, 9, 10)
