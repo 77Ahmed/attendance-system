@@ -236,6 +236,68 @@ def test_single_check_in(tmp_path):
     assert len(system.db.get_attendance(session)) == 2
 
 
+def test_live_tracker_single_mode(tmp_path):
+    from smart_attendance.live import LiveTracker
+    system = make_system(tmp_path)
+    eng = system.engine
+    ali, sara = identity(), identity()
+    system.enroll("S1", "Ali", [eng.scene([(photo_of(ali), 120)]) for _ in range(2)])
+    system.enroll("S2", "Sara", [eng.scene([(photo_of(sara), 120)]) for _ in range(2)])
+    start = datetime(2026, 12, 5, 9, 0)
+    session = system.start_session("LIVE", start_time=start, late_after_minutes=10)
+    tracker = LiveTracker(system, session, mode="single", min_hits=3)
+    t = start + timedelta(minutes=1)
+
+    def frame(*faces):
+        return eng.scene(list(faces))
+
+    # Ali close to the camera, Sara small in the background: Ali confirmed on the 3rd frame
+    ali_frame = lambda: frame((photo_of(ali), 150), (photo_of(sara), 40))  # noqa: E731
+    assert tracker.update(ali_frame(), now=t) == [] and tracker.update(ali_frame(), now=t) == []
+    ev = tracker.update(ali_frame(), now=t)
+    assert [(e.kind, e.student_id, e.status) for e in ev] == [("marked", "S1", "present")]
+    assert tracker.update(ali_frame(), now=t) == []                   # marked once per run
+    assert system.db.get_mark(session, "S2") is None                  # background ignored
+
+    # losing the face resets the streak; Sara arrives after the grace period -> late
+    later = start + timedelta(minutes=15)
+    sara_frame = lambda: frame((photo_of(sara), 150))  # noqa: E731
+    tracker.update(sara_frame(), now=later)
+    tracker.update(sara_frame(), now=later)
+    tracker.update(frame(), now=later)                                # nobody in view
+    assert tracker.update(sara_frame(), now=later) == []
+    tracker.update(sara_frame(), now=later)
+    ev = tracker.update(sara_frame(), now=later)
+    assert [(e.kind, e.student_id, e.status) for e in ev] == [("marked", "S2", "late")]
+
+    # stranger: one 'unknown' event after 3 frames, logged once within the interval
+    stranger = identity()
+    batches = [tracker.update(frame((stranger, 150)), now=later) for _ in range(4)]
+    assert [e.kind for b in batches for e in b] == ["unknown"]
+    assert system.db.count_unknown(session) == 1
+    rows = {r["student_id"]: r["sightings"] for r in system.db.get_attendance(session)}
+    assert rows == {"S1": 1, "S2": 1}
+    assert "Ali (present)" in tracker.summary() and "Sara (late)" in tracker.summary()
+
+
+def test_live_tracker_group_mode(tmp_path):
+    from smart_attendance.live import LiveTracker
+    system = make_system(tmp_path)
+    eng = system.engine
+    people = {sid: identity() for sid in ("S1", "S2", "S3")}
+    for sid, v in people.items():
+        system.enroll(sid, sid, [eng.scene([(photo_of(v), 120)])])
+    session = system.start_session("LIVE-GROUP")
+    tracker = LiveTracker(system, session, mode="group", min_hits=3)
+    for ids in (["S1", "S2"], ["S1", "S2", "S3"], ["S1"], ["S1", "S2"]):
+        tracker.update(eng.scene([(photo_of(people[s]), 100) for s in ids]))
+    # S1 seen 4x, S2 3x within the window -> marked; S3 seen once -> not marked
+    assert [e.student_id for e in tracker.events] == ["S1", "S2"]
+    assert set(tracker.marked) == {"S1", "S2"}
+    tracker.update(eng.scene([(identity(), 100)]))                    # stranger: logged, no banner
+    assert system.db.count_unknown(session) == 1 and len(tracker.events) == 2
+
+
 def test_roster_and_course_stats(tmp_path):
     system = make_system(tmp_path)
     eng = system.engine

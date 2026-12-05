@@ -1,4 +1,4 @@
-"""Pack the project into a single self-contained Colab notebook.
+"""Pack the project into one notebook that runs on Google Colab AND locally (Jupyter / VS Code).
 
     python tools/build_notebook.py        ->  Smart_Attendance_Colab.ipynb
 
@@ -16,7 +16,7 @@ SOURCES = [
     "smart_attendance/model_zoo.py", "smart_attendance/imaging.py", "smart_attendance/face_engine.py",
     "smart_attendance/matcher.py", "smart_attendance/database.py", "smart_attendance/attendance.py",
     "smart_attendance/visualize.py", "smart_attendance/reports.py", "smart_attendance/demo_data.py",
-    "smart_attendance/colab_utils.py", "smart_attendance/cli.py", "app.py",
+    "smart_attendance/colab_utils.py", "smart_attendance/live.py", "smart_attendance/cli.py", "app.py",
     "tests/conftest.py", "tests/test_core.py", "tests/test_pipeline.py", "requirements.txt",
 ]
 
@@ -35,74 +35,88 @@ def code(text: str, form: bool = False) -> dict:
             "outputs": [], "source": _lines(text)}
 
 
-def files_cell() -> dict:
-    body = ["#@title 1 · Write the project files (click ▶ — code is hidden, it is the local project)",
+def setup_cell() -> dict:
+    body = ["#@title 1 · Set up (Colab: writes the project files · local Jupyter/VS Code: uses this folder)",
             "import os, sys",
-            'PROJECT = "/content/smart_attendance_project"',
+            "try:",
+            "    import google.colab  # noqa: F401",
+            "    IN_COLAB = True",
+            "except ImportError:",
+            "    IN_COLAB = False",
+            "",
             "FILES = {"]
     for rel in SOURCES:
         text = (ROOT / rel).read_text(encoding="utf-8")
         body.append(f"    {rel!r}: {text!r},")
     body += ["}",
-             "for rel, text in FILES.items():",
-             "    path = os.path.join(PROJECT, rel)",
-             "    os.makedirs(os.path.dirname(path), exist_ok=True)",
-             "    with open(path, 'w', encoding='utf-8') as fh:",
-             "        fh.write(text)",
+             "if IN_COLAB:",
+             '    PROJECT = "/content/smart_attendance_project"',
+             "    for rel, text in FILES.items():",
+             "        path = os.path.join(PROJECT, rel)",
+             "        os.makedirs(os.path.dirname(path), exist_ok=True)",
+             "        with open(path, 'w', encoding='utf-8') as fh:",
+             "            fh.write(text)",
+             "else:   # local: run the notebook from the cloned repo folder",
+             "    PROJECT = os.path.abspath(os.getcwd())",
+             "    if not os.path.isdir(os.path.join(PROJECT, 'smart_attendance')):",
+             "        raise RuntimeError('Open this notebook from the project folder (the one with smart_attendance/)')",
              "os.chdir(PROJECT)",
              "if PROJECT not in sys.path:",
              "    sys.path.insert(0, PROJECT)",
              "for m in [m for m in sys.modules if m == 'app' or m.startswith('smart_attendance')]:",
              "    del sys.modules[m]   # pick up fresh code when this cell is re-run",
-             'print(f"Wrote {len(FILES)} files to {PROJECT}")']
+             'print("Running on", "Google Colab" if IN_COLAB else "this computer", "|", PROJECT)']
     return code("\n".join(body), form=True)
 
 
 CELLS = [
     md("""
-# 🎓 Smart Attendance System — Computer Vision (Colab runner)
+# 🎓 Smart Attendance System — Computer Vision
 
 Face-recognition attendance: **OpenCV YuNet** finds faces, **OpenCV SFace** recognises them,
 **SQLite** stores students / sessions / attendance, **Gradio** gives a web app.
 
-**How to use:** `Runtime ▸ Run all` (a CPU runtime is fine). Steps:
-1. write the project files · 2. check environment · 3. download models
-4. run unit tests · 5. run end-to-end CV tests on real faces (LFW dataset)
-6–10. demo: enroll → **group** photo → **single** check-in → video → reports
-11–12. your webcam, single or group mode (optional)
-13. launch the web app with a public link (enroll your real students there)
+**This notebook runs in two places**
+* **Google Colab** — upload this file, `Runtime ▸ Run all` (CPU is fine). Nothing to install.
+* **Locally (VS Code / Jupyter)** — open it from the cloned repo folder after
+  `pip install -r requirements.txt`, pick that Python as the kernel, `Run All`.
+
+**Steps:** 1 set up · 2 check environment · 3 download models · 4–5 tests ·
+6–10 demo: enroll → **group** photo → **single** check-in → video → reports ·
+11–12 your webcam · 13 live camera window (local only) · 14 web app
 
 **Two attendance modes**
 * 👥 **Group** — one class photo, everyone in it is marked (`system.mark_from_image`).
 * 🙋 **Single** — one student at a time (kiosk / door camera); only the closest face counts,
   people in the background are ignored (`system.check_in`).
 """),
-    files_cell(),
+    setup_cell(),
     code("""
 #@title 2 · Check environment (needs OpenCV >= 4.8)
 import subprocess, cv2, numpy, pandas
 print("OpenCV", cv2.__version__, "| numpy", numpy.__version__, "| pandas", pandas.__version__)
 if tuple(int(x) for x in cv2.__version__.split(".")[:2]) < (4, 8):
-    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-U", "opencv-python-headless>=4.8"], check=True)
-    print("⚠️ OpenCV upgraded: Runtime ▸ Restart session, then Run all again.")
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-U", "opencv-python>=4.8"], check=True)
+    print("⚠️ OpenCV upgraded: restart the kernel/session, then Run all again.")
 else:
     print("✅ OpenCV face API available:", hasattr(cv2, "FaceDetectorYN") and hasattr(cv2, "FaceRecognizerSF"))
 """, form=True),
     code("""
 #@title 3 · Download the face models (YuNet ~230 KB + SFace ~37 MB)
-os.environ["SMART_ATTENDANCE_MODELS"] = "/content/models"   # shared cache for tests, demo and app
+MODELS_DIR = "/content/models" if IN_COLAB else os.path.join(PROJECT, "models")
+os.environ["SMART_ATTENDANCE_MODELS"] = MODELS_DIR   # shared cache for tests, demo and app
 from smart_attendance.model_zoo import ensure_all
-for name, path in ensure_all("/content/models").items():
+for name, path in ensure_all(MODELS_DIR).items():
     print(f"{name:6s} {os.path.getsize(path) / 1e6:6.2f} MB  {path}")
 """, form=True),
     md("## ✅ Tests"),
     code("""
-#@title 4 · Unit tests (logic: matching, database, attendance rules)
-!python -m pytest tests/test_core.py -v
+#@title 4 · Unit tests (logic: matching, database, attendance rules, live tracker)
+!"{sys.executable}" -m pytest tests/test_core.py -v
 """, form=True),
     code("""
 #@title 5 · End-to-end computer-vision tests on real faces (first run downloads LFW ~233 MB)
-!python -m pytest tests/test_pipeline.py -v -s -rs
+!"{sys.executable}" -m pytest tests/test_pipeline.py -v -s -rs
 """, form=True),
     md("## 🎬 Demo"),
     code("""
@@ -113,14 +127,14 @@ from IPython.display import display
 from smart_attendance import AttendanceSystem, Config, demo_data, reports
 from smart_attendance.colab_utils import show
 
-DATA_DIR = "/content/attendance_data"  #@param {type:"string"}
+DATA_DIR = "attendance_data"  #@param {type:"string"}
 RESET = True  #@param {type:"boolean"}
 # Colab's clock is UTC. Put your timezone here (e.g. Asia/Karachi) so times and "late" are local.
 TIMEZONE = ""  #@param {type:"string"}
 if RESET:
     shutil.rmtree(DATA_DIR, ignore_errors=True)
 system = AttendanceSystem(Config(data_dir=DATA_DIR, timezone=TIMEZONE.strip() or None))
-print("Clock:", TIMEZONE or "UTC (machine)", "| now =", system.now().strftime("%Y-%m-%d %H:%M"))
+print("Clock:", TIMEZONE or "machine clock", "| now =", system.now().strftime("%Y-%m-%d %H:%M"))
 
 lfw_root = demo_data.get_lfw_root()
 people = demo_data.people_with_min_images(lfw_root, 10)
@@ -165,19 +179,19 @@ display(reports.session_table(system, session_single))
     code("""
 #@title 9 · Attendance from a class video (temporal voting + late detection)
 import cv2
-import numpy as np
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 scenes = [[people[n][6] for n in names[2:5]],
           [people[n][6] for n in names[7:10]] + [people[strangers[0]][1]],
           [people[n][7] for n in names[8:11]]]
-video = demo_data.make_demo_video(scenes, f"{DATA_DIR}/class_video.avi", seconds_per_scene=2, fps=10)
+video = demo_data.make_demo_video(scenes, os.path.join(DATA_DIR, "class_video.avi"),
+                                  seconds_per_scene=2, fps=10)
 start = system.now() - timedelta(minutes=20)
 session2 = system.start_session(COURSE, start_time=start, late_after_minutes=10)
 # recording starts 9:57 after class start -> people first seen after the 10-minute mark are late
 vres = system.mark_from_video(session2, video, video_start=start + timedelta(minutes=9, seconds=57),
                               frame_step=2, min_hits=3,
-                              output_path=f"{DATA_DIR}/class_video_annotated.avi")
+                              output_path=os.path.join(DATA_DIR, "class_video_annotated.avi"))
 print(vres.summary())
 cap = cv2.VideoCapture(str(vres.output_path))
 frames = []
@@ -196,15 +210,19 @@ print(reports.session_summary(system, session1))
 print("CSV:", reports.export_session_csv(system, session1))
 print("CSV:", reports.export_course_csv(system, COURSE))
 DOWNLOAD = False  #@param {type:"boolean"}
-if DOWNLOAD:
+if DOWNLOAD and IN_COLAB:
     from google.colab import files
     files.download(str(reports.export_course_csv(system, COURSE)))
 print()
-!python -m smart_attendance --data-dir {DATA_DIR} report --course "{COURSE}"
+!"{sys.executable}" -m smart_attendance --data-dir "{DATA_DIR}" report --course "{COURSE}"
 """, form=True),
-    md("## 📷 Your webcam (optional — needs a browser camera)"),
+    md("""
+## 📷 Your webcam (optional)
+Colab: a camera preview with a **Capture** button appears below the cell.
+Local: a camera window opens — press **SPACE** to capture, **ESC** to cancel.
+"""),
     code("""
-#@title 11 · Enroll YOURSELF (click Capture for each photo, turn your head slightly each time)
+#@title 11 · Enroll YOURSELF (turn your head slightly for each photo)
 from smart_attendance.colab_utils import take_photo
 MY_ID = "S100"  #@param {type:"string"}
 MY_NAME = "Your Name"  #@param {type:"string"}
@@ -212,17 +230,17 @@ N_PHOTOS = 3  #@param {type:"integer"}
 shots = []
 for i in range(N_PHOTOS):
     print(f"Photo {i + 1}/{N_PHOTOS}")
-    shots.append(take_photo(f"/content/me_{i}.jpg"))
+    shots.append(take_photo(os.path.join(DATA_DIR, f"me_{i}.jpg")))
 print(system.enroll(MY_ID, MY_NAME, shots).summary())
 """, form=True),
     code("""
-#@title 12 · Mark attendance from the webcam — single (one by one) or group (whole frame)
+#@title 12 · Mark attendance from webcam photos — single (one by one) or group (whole frame)
 MODE = "single"  #@param ["single", "group"]
 N_CAPTURES = 1  #@param {type:"integer"}
 session3 = system.session_for_day("Webcam class")
 for i in range(N_CAPTURES):
     print(f"Capture {i + 1}/{N_CAPTURES} ({MODE} mode)")
-    frame = take_photo(f"/content/live_{i}.jpg")
+    frame = take_photo(os.path.join(DATA_DIR, f"live_{i}.jpg"))
     if MODE == "single":
         res = system.check_in(session3, frame)
         print(res.message)
@@ -232,13 +250,27 @@ for i in range(N_CAPTURES):
     show(res.annotated, f"webcam - {MODE} mode", width=8)
 display(reports.session_table(system, session3))
 """, form=True),
+    code("""
+#@title 13 · LIVE camera window — real-time attendance (LOCAL only, press Q to stop)
+LIVE_MODE = "single"  #@param ["single", "group"]
+if IN_COLAB:
+    print("Live mode needs a desktop window, so it runs locally (VS Code / terminal):")
+    print("    python -m smart_attendance live --course CS101 --mode single")
+else:
+    from smart_attendance.live import run_live
+    print(run_live(system, system.session_for_day("Live class"), mode=LIVE_MODE))
+    display(reports.session_table(system, system.session_for_day("Live class")))
+""", form=True),
     md("## 🌐 Web app"),
     code("""
-#@title 13 · Launch the Gradio web app (opens a public *.gradio.live link)
-subprocess.run([sys.executable, "-m", "pip", "install", "-q", "gradio"], check=True)
+#@title 14 · Launch the Gradio web app (Colab: public *.gradio.live link · local: http://127.0.0.1:7860)
+try:
+    import gradio  # noqa: F401
+except ImportError:
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "gradio"], check=True)
 from app import build_app
 demo = build_app(system)          # same database as the demo above
-demo.launch(share=True, debug=False)
+demo.launch(share=IN_COLAB, debug=False)
 """, form=True),
     md("""
 ### Notes
@@ -248,8 +280,8 @@ demo.launch(share=True, debug=False)
   Raise `match_threshold` to reduce false matches, lower it to recognise harder photos.
 * **Timezone**: Colab runs on UTC — set `TIMEZONE` in step 6 (CLI / app: `--timezone Asia/Karachi`).
 * **Re-enroll a student's face** without losing attendance: `system.enroll(id, name, photos, replace=True)`.
-* **Persist data**: mount Google Drive and set `DATA_DIR` in step 6 to a Drive folder.
-* **CLI**: `!python -m smart_attendance --help`
+* **Persist data on Colab**: mount Google Drive and set `DATA_DIR` in step 6 to a Drive folder.
+* **CLI**: `python -m smart_attendance --help`
 """),
 ]
 

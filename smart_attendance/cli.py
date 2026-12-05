@@ -7,6 +7,7 @@ Examples
   python -m smart_attendance start-session --course CS101 --late-after 10
   python -m smart_attendance mark --session 1 --image class.jpg --out class_marked.jpg      # group
   python -m smart_attendance check-in --session 1 --image ali.jpg sara.jpg --out-dir out/  # single
+  python -m smart_attendance live --course CS101 --mode single   # webcam window (local only)
   python -m smart_attendance mark-video --session 1 --video lecture.mp4 --out lecture_marked.mp4
   python -m smart_attendance report --session 1 --csv report.csv
   python -m smart_attendance report --course CS101
@@ -68,6 +69,15 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--session", type=int, required=True)
     c.add_argument("--image", nargs="+", required=True, help="one photo per student, in arrival order")
     c.add_argument("--out-dir", help="save annotated photos in this folder")
+
+    lv = sub.add_parser("live", help="LIVE webcam attendance in a window (local only, Q to quit)")
+    g = lv.add_mutually_exclusive_group(required=True)
+    g.add_argument("--session", type=int)
+    g.add_argument("--course", help="use today's session of this course (created if needed)")
+    lv.add_argument("--mode", choices=["single", "group"], default="single")
+    lv.add_argument("--camera", type=int, default=0, help="camera index (default 0)")
+    lv.add_argument("--step", type=int, default=2, help="analyse every Nth frame")
+    lv.add_argument("--min-hits", type=int, default=3, help="frames needed to confirm a student")
 
     v = sub.add_parser("mark-video", help="mark attendance from a video file")
     v.add_argument("--session", type=int, required=True)
@@ -145,6 +155,12 @@ def _run(args: argparse.Namespace) -> int:
             print(f"{Path(path).name}: {res.message}")
             if args.out_dir:
                 save_image(Path(args.out_dir) / f"checkin_{Path(path).stem}.jpg", res.annotated)
+    elif args.cmd == "live":
+        from .live import run_live
+        sid = args.session if args.session is not None else system.session_for_day(args.course)
+        print(f"Live {args.mode} mode, session {sid}. Press Q or ESC in the window to stop.")
+        print(run_live(system, sid, camera=args.camera, mode=args.mode,
+                       frame_step=args.step, min_hits=args.min_hits))
     elif args.cmd == "mark-video":
         res = system.mark_from_video(args.session, args.video, video_start=args.video_start,
                                      frame_step=args.step, min_hits=args.min_hits,

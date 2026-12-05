@@ -15,6 +15,7 @@ models/
 .ipynb_checkpoints/
 .DS_Store
 Thumbs.db
-.vscode/
+.vscode/*
+!.vscode/launch.json
 .idea/
 .env

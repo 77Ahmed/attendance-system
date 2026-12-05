@@ -1,12 +1,16 @@
-# Core (all preinstalled on Google Colab)
-opencv-python>=4.8        # YuNet + SFace face API (cv2.FaceDetectorYN / cv2.FaceRecognizerSF)
+# Python 3.10+  ·  pip install -r requirements.txt
+# (Google Colab already has everything except gradio; the notebook installs it.)
+
+# Core
+opencv-python>=4.8        # YuNet + SFace face API, webcam + live window
 numpy>=1.23
 pandas>=1.5               # reports
 matplotlib                # inline display in notebooks
+tzdata                    # timezone names (needed on Windows for --timezone)
+
+# Web app
+gradio>=4.0
 
 # Tests & demo data
 pytest>=7
 scikit-learn>=1.2         # LFW download helper (falls back to a direct download)
-
-# Web app (the Colab notebook installs it)
-gradio>=4.0

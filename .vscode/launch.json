@@ -1,0 +1,49 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Web app (http://127.0.0.1:7860)",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/app.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Live camera - single check-in",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "smart_attendance",
+            "args": ["live", "--course", "CS101", "--mode", "single"],
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Live camera - group (whole class)",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "smart_attendance",
+            "args": ["live", "--course", "CS101", "--mode", "group"],
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Download face models",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "smart_attendance",
+            "args": ["setup"],
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Run all tests",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "pytest",
+            "args": ["tests", "-v", "-s"],
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal"
+        }
+    ]
+}

@@ -1,4 +1,5 @@
-"""Google Colab helpers: webcam capture through the browser and inline image display."""
+"""Notebook helpers: webcam capture (Colab browser camera, or a local OpenCV window)
+and inline image display. Work in Google Colab and in local Jupyter / VS Code."""
 from __future__ import annotations
 
 from base64 import b64decode
@@ -41,8 +42,12 @@ def in_colab() -> bool:
         return False
 
 
-def take_photo(filename: str = "photo.jpg", quality: float = 0.9) -> str:
-    """Open the webcam in the notebook, wait for 'Capture', save a JPEG and return its path."""
+def take_photo(filename: str = "photo.jpg", quality: float = 0.9, camera: int = 0) -> str:
+    """Take a webcam photo, save it as JPEG and return its path.
+    Colab: a camera preview with a 'Capture' button appears in the notebook.
+    Local: a camera window opens - press SPACE to capture, ESC to cancel."""
+    if not in_colab():
+        return _take_photo_local(filename, camera)
     from google.colab.output import eval_js
     from IPython.display import Javascript, display
     display(Javascript(_TAKE_PHOTO_JS))
@@ -50,6 +55,30 @@ def take_photo(filename: str = "photo.jpg", quality: float = 0.9) -> str:
     with open(filename, "wb") as fh:
         fh.write(b64decode(data.split(",", 1)[1]))
     return filename
+
+
+def _take_photo_local(filename: str, camera: int = 0) -> str:
+    import cv2
+    from .imaging import save_image
+    cap = cv2.VideoCapture(camera)
+    if not cap.isOpened():
+        raise RuntimeError(f"Cannot open camera {camera}")
+    title = "SPACE = capture, ESC = cancel"
+    try:
+        while True:
+            ok, frame = cap.read()
+            if not ok:
+                raise RuntimeError("The camera returned no image")
+            cv2.imshow(title, frame)
+            key = cv2.waitKey(1) & 0xFF
+            if key == 32:                    # SPACE
+                return str(save_image(filename, frame))
+            if key == 27:                    # ESC
+                raise KeyboardInterrupt("photo capture cancelled")
+    finally:
+        cap.release()
+        cv2.destroyWindow(title)
+        cv2.waitKey(1)
 
 
 def show(img_bgr: np.ndarray, title: Optional[str] = None, width: float = 12) -> None:

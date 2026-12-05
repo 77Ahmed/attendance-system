@@ -93,6 +93,10 @@ All execution steps are done.
   clean CLI errors; safer dataset download. 16 logic tests pass locally; the end-to-end suite
   runs on Colab.
 
+* v1.3 — two ways to run: (1) notebook on Colab, also runnable in local Jupyter / VS Code;
+  (2) local install with web app, VS Code run configurations and a new **live camera window**
+  (`python -m smart_attendance live`, single or group mode, confirmed over several frames).
+
 ## Future extensions (not in v1)
 Liveness / anti-spoofing (blink or depth model), per-course rosters, GPU (CUDA) backend,
 face tracking (SORT/ByteTrack) for crowded videos, cloud DB sync, e-mail absence alerts.

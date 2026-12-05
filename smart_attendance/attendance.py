@@ -427,34 +427,17 @@ class AttendanceSystem:
         the background is ignored. Use ``mark_from_image`` for group photos."""
         session = self._session(session_id)
         seen_at = self._time(seen_at) if seen_at else self.now()
-        img = self._load(image)
-        with self._lock:
-            faces = self.engine.detect(img)
-            main = max(faces, key=lambda f: f.area) if faces else None
-            if main is not None and main.size >= self.cfg.min_face_size:
-                main.embedding = self.engine.embed(img, main)
-        others = [Recognition(f, None, None, 0.0, note="ignored") for f in faces if f is not main]
-
-        rec: Optional[Recognition] = None
-        if main is None:
+        img, rec, others = self.recognize_closest(image)
+        if rec is None:
             outcome = "no_face"
-        elif main.embedding is None:
+        elif rec.note:
             outcome = "too_small"
-            rec = Recognition(main, None, None, 0.0, note="too small")
+        elif rec.is_known:
+            self._mark(session, img, rec, seen_at)
+            outcome = "marked" if rec.newly_marked else "already_marked"
         else:
-            gallery = self.gallery
-            m = (gallery.identify(main.embedding[None, :], self.cfg.match_threshold,
-                                  self.cfg.min_margin)[0] if len(gallery) else None)
-            if m is not None and m.student_id:
-                rec = Recognition(main, m.student_id, self.db.student_names().get(m.student_id),
-                                  m.score, m.best_candidate)
-                self._mark(session, img, rec, seen_at)
-                outcome = "marked" if rec.newly_marked else "already_marked"
-            else:
-                rec = Recognition(main, None, None, m.score if m else 0.0,
-                                  m.best_candidate if m else None)
-                self._log_unknown(int(session_id), img, rec, seen_at)
-                outcome = "unknown"
+            self._log_unknown(int(session_id), img, rec, seen_at)
+            outcome = "unknown"
 
         first_seen = None
         if rec is not None and rec.is_known:
@@ -464,7 +447,32 @@ class AttendanceSystem:
         if annotate:
             from .visualize import annotate as draw
             annotated = draw(img, ([rec] if rec else []) + others)
-        return CheckInResult(int(session_id), outcome, len(faces), rec, first_seen, seen_at, annotated)
+        faces_found = len(others) + (1 if rec is not None else 0)
+        return CheckInResult(int(session_id), outcome, faces_found, rec, first_seen, seen_at, annotated)
+
+    def recognize_closest(self, image) -> Tuple[np.ndarray, Optional[Recognition], List[Recognition]]:
+        """Single-mode recognition: only the largest (closest) face is identified.
+        Returns (image, main face or None, other faces marked 'ignored'). Nothing is written."""
+        img = self._load(image)
+        with self._lock:
+            faces = self.engine.detect(img)
+            main = max(faces, key=lambda f: f.area) if faces else None
+            if main is not None and main.size >= self.cfg.min_face_size:
+                main.embedding = self.engine.embed(img, main)
+        others = [Recognition(f, None, None, 0.0, note="ignored") for f in faces if f is not main]
+        if main is None:
+            return img, None, others
+        if main.embedding is None:
+            return img, Recognition(main, None, None, 0.0, note="too small"), others
+        gallery = self.gallery
+        m = (gallery.identify(main.embedding[None, :], self.cfg.match_threshold,
+                              self.cfg.min_margin)[0] if len(gallery) else None)
+        if m is not None and m.student_id:
+            rec = Recognition(main, m.student_id, self.db.student_names().get(m.student_id),
+                              m.score, m.best_candidate)
+        else:
+            rec = Recognition(main, None, None, m.score if m else 0.0, m.best_candidate if m else None)
+        return img, rec, others
 
     def mark_from_video(self, session_id: int, video: Union[str, Path, int],
                         video_start: Optional[TimeLike] = None, frame_step: Optional[int] = None,

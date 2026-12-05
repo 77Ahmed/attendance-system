@@ -8,24 +8,58 @@ Automatic class attendance from a **photo, video or webcam** using face recognit
 | Face recognition | OpenCV **SFace** 128-D embeddings (`cv2.FaceRecognizerSF`) |
 | Matching | cosine similarity · threshold · margin · one-face-one-student |
 | Storage | SQLite (`attendance_data/attendance.db`) |
-| Interfaces | Gradio web app · CLI · Python API · Colab notebook |
+| Interfaces | Gradio web app · live camera window · CLI · Python API · notebook |
 
-## ▶️ Run it on Google Colab (nothing to install on your PC)
-1. Open <https://colab.research.google.com> → **File ▸ Upload notebook** → pick `Smart_Attendance_Colab.ipynb`.
-2. **Runtime ▸ Run all.**
-   The notebook writes the project files, downloads the models, runs all tests, runs the demo
-   (group photo + video + reports) and launches the web app with a public link.
-3. Optional cells: enroll yourself with the webcam and mark attendance in single or group mode.
-   Enroll your real students in the web app (tab 1, 3–5 photos each).
+# ▶️ How to run — two options
 
-> After editing any `.py` file here, rebuild the notebook: `python tools/build_notebook.py`
-> (standard library only).
+## Option 1 · Notebook on Google Colab (nothing to install)
+1. Download [`Smart_Attendance_Colab.ipynb`](Smart_Attendance_Colab.ipynb) from this repo
+   (it contains the whole project — no other files needed).
+2. Open <https://colab.research.google.com> → **File ▸ Upload notebook** → pick it.
+3. **Runtime ▸ Run all** (a CPU runtime is fine). In step 6 set `TIMEZONE`, e.g. `Asia/Karachi`
+   (Colab's clock is UTC).
+
+The notebook downloads the models, runs all tests, runs the demo (group photo, single check-in,
+video, reports), lets you enroll yourself with the webcam, and launches the web app with a public link.
+
+## Option 2 · Local — VS Code (or any editor / terminal)
+Needs **Python 3.10+** and, for live mode, a webcam.
+
+```bash
+git clone https://github.com/77Ahmed/attendance-system.git
+cd attendance-system
+python -m venv .venv
+# Windows:      .venv\Scripts\activate
+# macOS/Linux:  source .venv/bin/activate
+pip install -r requirements.txt
+python -m smart_attendance setup        # downloads the two face models (~37 MB, once)
+```
+
+Then use it any way you like:
+
+| What | Command |
+|---|---|
+| 🌐 **Web app** (enroll, single / group / video, reports) | `python app.py` → open <http://127.0.0.1:7860> |
+| 🙋 **Live camera — single check-in** (kiosk / door) | `python -m smart_attendance live --course CS101 --mode single` |
+| 👥 **Live camera — whole class** | `python -m smart_attendance live --course CS101 --mode group` |
+| 📓 **Notebook locally** | open `Smart_Attendance_Colab.ipynb` in VS Code → select the `.venv` kernel → **Run All** |
+| ✅ **Tests** | `python -m pytest tests -v` |
+| ⌨️ **CLI** | see [CLI](#cli) below |
+
+**VS Code:** *File ▸ Open Folder* → the project · `Ctrl+Shift+P` → **Python: Select Interpreter** → `.venv` ·
+then **Run and Debug (F5)** and pick *Web app*, *Live camera – single check-in*, *Live camera – group*,
+*Download face models* or *Run all tests* (ready-made in `.vscode/launch.json`).
+
+In the live window the closest student is confirmed over 3 frames, then a green banner shows
+*"MARKED PRESENT: …"* (orange when late). Press **Q** or **Esc** to stop.
+
+> Developers: after editing any `.py` file, rebuild the notebook with `python tools/build_notebook.py`.
 
 ## Two attendance modes
 | Mode | Use it for | API | What counts |
 |---|---|---|---|
-| 👥 **Group** | one class photo / classroom camera / video | `mark_from_image`, `mark_from_video` | every recognised face |
-| 🙋 **Single** | kiosk, door camera, phone selfie — one student at a time | `check_in` | only the **closest (largest) face**; background people are ignored |
+| 👥 **Group** | one class photo / classroom camera / video | `mark_from_image`, `mark_from_video`, `live --mode group` | every recognised face |
+| 🙋 **Single** | kiosk, door camera, phone selfie — one student at a time | `check_in`, `live --mode single` | only the **closest (largest) face**; background people are ignored |
 
 Single mode answers with one clear outcome: `marked` · `already_marked` · `unknown` · `no_face` · `too_small`
 (e.g. *"MARKED PRESENT: Ali Khan (S001) at 09:03:12 - match 0.78"*).
@@ -44,12 +78,13 @@ Single mode answers with one clear outcome: `marked` · `already_marked` · `unk
 
 ## Project layout
 ```
-smart_attendance/   the package (config, model_zoo, imaging, face_engine, matcher,
-                    database, attendance, visualize, reports, demo_data, colab_utils, cli)
+smart_attendance/   the package (config, model_zoo, imaging, face_engine, matcher, database,
+                    attendance, live, visualize, reports, demo_data, colab_utils, cli)
 app.py              Gradio web app
 tests/              test_core.py (logic, numpy only) · test_pipeline.py (real faces, LFW)
-tools/build_notebook.py
-Smart_Attendance_Colab.ipynb
+tools/build_notebook.py   builds the notebook from the source files
+.vscode/launch.json       VS Code run configurations
+Smart_Attendance_Colab.ipynb   one notebook for Colab and local Jupyter / VS Code
 PLAN.md             design & test plan
 ```
 
@@ -80,10 +115,12 @@ python -m smart_attendance enroll --folder dataset/
 python -m smart_attendance start-session --course CS101 --late-after 10
 python -m smart_attendance mark --session 1 --image class.jpg --out marked.jpg          # group
 python -m smart_attendance check-in --session 1 --image ali.jpg sara.jpg --out-dir out/  # single
+python -m smart_attendance live --course CS101 --mode single --camera 0                # live window
 python -m smart_attendance mark-video --session 1 --video lecture.mp4 --out marked.mp4
 python -m smart_attendance report --session 1 --csv session1.csv
 python -m smart_attendance report --course CS101
-python app.py --share                                              # web app
+python app.py                       # web app on http://127.0.0.1:7860 (--share for a public link)
+python -m smart_attendance --timezone Asia/Karachi report --course CS101    # any command + timezone
 ```
 
 ## Tuning (`Config`)
