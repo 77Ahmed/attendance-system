@@ -20,8 +20,8 @@ Automatic class attendance from a **photo, video or webcam** using face recognit
    (Colab's clock is UTC), and tick `USE_GOOGLE_DRIVE` to keep your data after Colab stops.
 
 The notebook downloads the models, runs the unit tests, opens **your own empty database** and
-launches the web app with a public link. Enroll your students there (or with the webcam in step 6).
-The demo with sample faces is **off** by default: tick `RUN_DEMO` in step 10 to see it.
+launches the web app with a public link — enroll your students and take attendance there.
+The demo with sample faces is **off** by default: tick `RUN_DEMO` in step 7 to see it.
 
 ## Option 2 · Local — VS Code (or any editor / terminal)
 Needs **Python 3.10+** and, for live mode, a webcam.
@@ -58,7 +58,7 @@ In the live window the closest student is confirmed over 3 frames, then a green 
 > Developers: after editing any `.py` file, rebuild the notebook with `python tools/build_notebook.py`.
 
 ## Your data vs. the demo
-| | Real use (web app, CLI, live camera, notebook steps 5–9) | Demo (notebook steps 10–15) |
+| | Real use (web app, CLI, live camera, notebook steps 5–6) | Demo (notebook steps 7–12) |
 |---|---|---|
 | Folder | `attendance_data/` (or your Google Drive) | `demo_attendance_data/` |
 | Students | **only the ones you enroll**, nothing pre-loaded | 12 sample people from the public LFW dataset |

@@ -102,6 +102,7 @@ All execution steps are done.
   students the user enrolls and is never reset; the LFW demo is opt-in (`RUN_DEMO`) and writes only
   to `demo_attendance_data/`. Notebook reordered (real use first, demo last), optional Google Drive
   storage on Colab, no pre-filled course or student names in the app, CLI or VS Code configs.
+  The notebook's separate enroll / webcam-attendance steps were dropped: the web app does both.
 
 ## Future extensions (not in v1)
 Liveness / anti-spoofing (blink or depth model), per-course rosters, GPU (CUDA) backend,

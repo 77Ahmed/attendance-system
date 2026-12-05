@@ -82,15 +82,16 @@ Face-recognition attendance: **OpenCV YuNet** finds faces, **OpenCV SFace** reco
   `pip install -r requirements.txt`, pick that Python as the kernel, `Run All`.
 
 **Your data vs. the demo**
-* **Real use (steps 5–9)** — your database holds **only the students you enroll**.
-  Nothing is pre-loaded and nothing is ever deleted for you.
-* **Demo (steps 10–15) — OFF by default.** Sample faces from the public LFW dataset, kept in a
+* **Real use (step 5, the web app)** — your database holds **only the students you enroll**.
+  Nothing is pre-loaded and nothing is ever deleted for you. Enroll students and take attendance
+  (single / group / video) in the web app.
+* **Demo (steps 7–12) — OFF by default.** Sample faces from the public LFW dataset, kept in a
   separate folder (`demo_attendance_data/`) that never touches your data or the web app.
-  Tick `RUN_DEMO` in step 10 to see it.
+  Tick `RUN_DEMO` in step 7 to see it.
 
 **Steps:** 1 set up · 2 check environment · 3 download models · 4 unit tests ·
-5 your database · 6 enroll students · 7 webcam attendance · 8 live camera window (local only) · 9 web app ·
-10–15 optional demo: real-face tests → **group** photo → **single** check-in → video → reports
+**5 web app** · 6 live camera window (local only) ·
+7–12 optional demo: real-face tests → **group** photo → **single** check-in → video → reports
 
 **Two attendance modes**
 * 👥 **Group** — one class photo, everyone in it is marked (`system.mark_from_image`).
@@ -123,14 +124,15 @@ for name, path in ensure_all(MODELS_DIR).items():
     md("""
 ## 🏫 Your attendance system (real use)
 Only the students **you** add are in here — no demo pictures or names.
-Enroll in step 6 or in the web app (step 9); steps 6–8 do nothing until you fill in their fields.
+Everything happens in the web app: **1 · Enroll students** (photos or webcam) →
+**2 · Take attendance** (single check-in, group photo or video) → **3 · Reports** (CSV download).
 """),
     code("""
-#@title 5 · Open YOUR attendance database
+#@title 5 · Launch the web app on YOUR data (Colab: public *.gradio.live link · local: http://127.0.0.1:7860)
 import pandas as pd
 from IPython.display import display
 from smart_attendance import AttendanceSystem, Config, reports
-from smart_attendance.colab_utils import show, take_photo
+from smart_attendance.colab_utils import show
 
 DATA_DIR = "attendance_data"  #@param {type:"string"}
 # Colab only: keep your students and attendance after the runtime stops (asks for Google Drive access)
@@ -146,61 +148,20 @@ TIMEZONE = TIMEZONE.strip() or None
 system = AttendanceSystem(Config(data_dir=DATA_DIR, timezone=TIMEZONE))
 print("Data folder:", os.path.abspath(DATA_DIR))
 print("Clock:", TIMEZONE or "machine clock", "| now =", system.now().strftime("%Y-%m-%d %H:%M"))
+print("Enrolled students:", len(system.students()), "" if system.students() else "(enroll them in the web app)")
 if IN_COLAB and not USE_GOOGLE_DRIVE:
     print("⚠️ Colab deletes this folder when the runtime stops - tick USE_GOOGLE_DRIVE to keep your data.")
-print(f"Enrolled students: {len(system.students())}")
-if system.students():
-    display(pd.DataFrame(system.students()))
-else:
-    print("No students yet - enroll them in step 6 or in the web app (step 9).")
-""", form=True),
-    code("""
-#@title 6 · Enroll your students — webcam photos, or a folder of photos (empty = skip)
-STUDENT_ID = ""  #@param {type:"string"}
-STUDENT_NAME = ""  #@param {type:"string"}
-N_PHOTOS = 3  #@param {type:"integer"}
-# Or a whole class at once: one sub-folder per student, e.g. my_class/S001_Ali_Khan/1.jpg, 2.jpg ...
-PHOTOS_FOLDER = ""  #@param {type:"string"}
 
-if PHOTOS_FOLDER.strip():
-    for rep in system.enroll_folder(PHOTOS_FOLDER.strip()):
-        print(rep.summary())
-elif STUDENT_ID.strip() and STUDENT_NAME.strip():
-    print("Webcam: turn your head slightly for each photo.")
-    photos = [take_photo(os.path.join(DATA_DIR, "captures", f"{STUDENT_ID.strip()}_{i + 1}.jpg"))
-              for i in range(N_PHOTOS)]
-    print(system.enroll(STUDENT_ID.strip(), STUDENT_NAME.strip(), photos).summary())
-else:
-    print("Skipped: fill in STUDENT_ID + STUDENT_NAME (webcam) or PHOTOS_FOLDER, then run this cell again.")
-if system.students():
-    display(pd.DataFrame(system.students()))
+try:
+    import gradio  # noqa: F401
+except ImportError:
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "gradio"], check=True)
+from app import build_app
+web_app = build_app(system)       # your database only - the demo below has its own folder
+web_app.launch(share=IN_COLAB, debug=False)
 """, form=True),
     code("""
-#@title 7 · Take attendance from webcam photos — single (one by one) or group (whole class) (empty = skip)
-COURSE = ""  #@param {type:"string"}
-MODE = "single"  #@param ["single", "group"]
-N_CAPTURES = 1  #@param {type:"integer"}
-
-if not COURSE.strip():
-    print("Skipped: type a COURSE (e.g. CS101), then run this cell again. Or use the web app (step 9).")
-elif not system.students():
-    print("Enroll your students first (step 6 or the web app).")
-else:
-    session = system.session_for_day(COURSE.strip())
-    for i in range(N_CAPTURES):
-        print(f"Capture {i + 1}/{N_CAPTURES} ({MODE} mode)")
-        frame = take_photo(os.path.join(DATA_DIR, "captures", f"attendance_{i + 1}.jpg"))
-        if MODE == "single":
-            res = system.check_in(session, frame)
-            print(res.message)
-        else:
-            res = system.mark_from_image(session, frame)
-            print(res.summary())
-        show(res.annotated, f"webcam - {MODE} mode", width=8)
-    display(reports.session_table(system, session))
-""", form=True),
-    code("""
-#@title 8 · LIVE camera window — real-time attendance (LOCAL only, press Q to stop) (empty = skip)
+#@title 6 · LIVE camera window — real-time attendance (LOCAL only, press Q to stop) (empty = skip)
 LIVE_COURSE = ""  #@param {type:"string"}
 LIVE_MODE = "single"  #@param ["single", "group"]
 
@@ -210,22 +171,12 @@ if IN_COLAB:
 elif not LIVE_COURSE.strip():
     print("Skipped: type a LIVE_COURSE, then run this cell again.")
 elif not system.students():
-    print("Enroll your students first (step 6 or the web app).")
+    print("Enroll your students first (in the web app).")
 else:
     from smart_attendance.live import run_live
     live_session = system.session_for_day(LIVE_COURSE.strip())
     print(run_live(system, live_session, mode=LIVE_MODE))
     display(reports.session_table(system, live_session))
-""", form=True),
-    code("""
-#@title 9 · Launch the web app on YOUR data (Colab: public *.gradio.live link · local: http://127.0.0.1:7860)
-try:
-    import gradio  # noqa: F401
-except ImportError:
-    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "gradio"], check=True)
-from app import build_app
-web_app = build_app(system)       # your database only - the demo below has its own folder
-web_app.launch(share=IN_COLAB, debug=False)
 """, form=True),
     md("""
 ## 🎬 Demo with sample faces (optional — OFF by default)
@@ -234,7 +185,7 @@ Uses public LFW photos (~233 MB download, once) as pretend students. Everything 
 Your database and the web app above never see any of it.
 """),
     code("""
-#@title 10 · Turn the demo on · end-to-end tests on real faces (first run downloads LFW ~233 MB)
+#@title 7 · Turn the demo on · end-to-end tests on real faces (first run downloads LFW ~233 MB)
 RUN_DEMO = False  #@param {type:"boolean"}
 DEMO_DIR = "demo_attendance_data"
 DEMO_COURSE = "DEMO - Computer Vision"
@@ -242,10 +193,10 @@ DEMO_COURSE = "DEMO - Computer Vision"
 if RUN_DEMO:
     get_ipython().system(f'"{sys.executable}" -m pytest tests/test_pipeline.py -v -s -rs')
 else:
-    print("Demo is off - tick RUN_DEMO and run steps 10-15 to see it.")
+    print("Demo is off - tick RUN_DEMO and run steps 7-12 to see it.")
 """, form=True),
     code("""
-#@title 11 · Demo: enroll 12 sample people from LFW (4 photos each) into the DEMO folder
+#@title 8 · Demo: enroll 12 sample people from LFW (4 photos each) into the DEMO folder
 if RUN_DEMO:
     import shutil
     import numpy as np
@@ -261,10 +212,10 @@ if RUN_DEMO:
         print(demo.enroll(f"S{i + 1:03d}", name.replace("_", " "), people[name][:4]).summary())
     display(pd.DataFrame(demo.students()))
 else:
-    print("Demo is off (step 10).")
+    print("Demo is off (step 7).")
 """, form=True),
     code("""
-#@title 12 · Demo 👥 GROUP mode: attendance from one class photo (7 students + 2 strangers)
+#@title 9 · Demo 👥 GROUP mode: attendance from one class photo (7 students + 2 strangers)
 if RUN_DEMO:
     present = names[:7]
     strangers = sorted(people)[60:62]
@@ -276,10 +227,10 @@ if RUN_DEMO:
     show(result.annotated, "green = present · orange = late · red = unknown")
     display(reports.session_table(demo, session1))
 else:
-    print("Demo is off (step 10).")
+    print("Demo is off (step 7).")
 """, form=True),
     code("""
-#@title 13 · Demo 🙋 SINGLE mode: students check in one at a time (kiosk / door camera)
+#@title 10 · Demo 🙋 SINGLE mode: students check in one at a time (kiosk / door camera)
 if RUN_DEMO:
     session_single = demo.start_session("DEMO - Single check-in", late_after_minutes=10)
     queue = [
@@ -298,10 +249,10 @@ if RUN_DEMO:
          "single mode: only the closest face counts (grey = ignored)")
     display(reports.session_table(demo, session_single))
 else:
-    print("Demo is off (step 10).")
+    print("Demo is off (step 7).")
 """, form=True),
     code("""
-#@title 14 · Demo: attendance from a class video (temporal voting + late detection)
+#@title 11 · Demo: attendance from a class video (temporal voting + late detection)
 if RUN_DEMO:
     from datetime import timedelta
     scenes = [[people[n][6] for n in names[2:5]],
@@ -326,10 +277,10 @@ if RUN_DEMO:
     show(np.vstack(frames), "annotated video frames (scene 1, 2, 3)")
     display(reports.session_table(demo, session2))
 else:
-    print("Demo is off (step 10).")
+    print("Demo is off (step 7).")
 """, form=True),
     code("""
-#@title 15 · Demo: reports — course summary + CSV export + CLI
+#@title 12 · Demo: reports — course summary + CSV export + CLI
 if RUN_DEMO:
     display(reports.course_summary(demo, DEMO_COURSE))
     print(reports.session_summary(demo, session1))
@@ -339,19 +290,20 @@ if RUN_DEMO:
     get_ipython().system(f'"{sys.executable}" -m smart_attendance --data-dir "{DEMO_DIR}" '
                          f'report --course "{DEMO_COURSE}"')
 else:
-    print("Demo is off (step 10).")
+    print("Demo is off (step 7).")
 """, form=True),
     md("""
 ### Notes
-* **Your students**: enroll them in the web app (tab 1 · 3–5 photos each), with the webcam or a
-  photo folder (step 6), or in code: `system.enroll("S001", "Ali Khan", ["1.jpg", "2.jpg", "3.jpg"])`.
+* **Your students**: enroll them in the web app (tab 1 · 3–5 photos each, upload or webcam).
+  A whole class at once from a folder (`my_class/S001_Ali_Khan/*.jpg` …): in a new cell run
+  `system.enroll_folder("my_class")`, then reload the web app page.
 * **Keep your data on Colab**: tick `USE_GOOGLE_DRIVE` in step 5 — otherwise Colab deletes it when the runtime stops.
 * **Download reports**: web app ▸ *Reports* tab ▸ CSV.
 * **Thresholds** live in `Config` (`match_threshold=0.40`, `late_after_minutes`, `video_min_hits` …).
   Raise `match_threshold` to reduce false matches, lower it to recognise harder photos.
 * **Timezone**: Colab runs on UTC — set `TIMEZONE` in step 5 (CLI / app: `--timezone Asia/Karachi`).
 * **Re-enroll a student's face** without losing attendance: `system.enroll(id, name, photos, replace=True)`.
-* **The demo** (steps 10–15) only ever writes to `demo_attendance_data/`.
+* **The demo** (steps 7–12) only ever writes to `demo_attendance_data/`.
 * **CLI**: `python -m smart_attendance --help`
 """),
 ]
